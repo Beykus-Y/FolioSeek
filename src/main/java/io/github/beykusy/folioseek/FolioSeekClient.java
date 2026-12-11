@@ -46,7 +46,7 @@ public final class FolioSeekClient implements ClientModInitializer {
         private final Button next;
         private final Button close;
         private final List<AbstractWidget> widgets;
-        private final int rowY;
+        private final FindLayout layout;
         private BookViewScreen.BookAccess activeBook;
         private List<Integer> matches = List.of();
         private int selected = -1;
@@ -55,14 +55,17 @@ public final class FolioSeekClient implements ClientModInitializer {
         private SearchBar(BookViewScreen reader, int width, int height) {
             this.reader = reader;
             this.book = (BookViewAccessor) reader;
-            int searchWidth = Math.max(50, Math.min(140, width - 72));
-            int x = (width - searchWidth - 68) / 2;
-            rowY = Math.max(2, Math.min(219, height - 31));
-            input = new EditBox(reader.getFont(), x, rowY, searchWidth, 20, tr("find"));
+            List<AbstractWidget> vanilla = Screens.getWidgets(reader);
+            int nativeBottom = vanilla.stream().filter(AbstractWidget::isVisible)
+                .mapToInt(widget -> widget.getY() + widget.getHeight()).max().orElse(0);
+            int footerTop = vanilla.stream().filter(AbstractWidget::isVisible)
+                .mapToInt(AbstractWidget::getY).max().orElse(height);
+            layout = FindLayout.fit(width, height, nativeBottom, footerTop);
+            input = new EditBox(reader.getFont(), layout.inputX(), layout.inputY(), layout.inputWidth(), 20, tr("find"));
             input.setMaxLength(128);
             input.setHint(tr("find"));
             input.setResponder(this::refresh);
-            int buttons = x + searchWidth + 2;
+            int buttons = layout.buttonsX();
             previous = button("previous", "<", buttons, () -> move(-1));
             next = button("next", ">", buttons + 22, () -> move(1));
             close = button("close", "X", buttons + 44, this::hide);
@@ -71,7 +74,7 @@ public final class FolioSeekClient implements ClientModInitializer {
 
         private Button button(String key, String symbol, int x, Runnable run) {
             return Button.builder(Component.literal(symbol), button -> run.run())
-                .bounds(x, rowY, 20, 20)
+                .bounds(x, layout.buttonsY(), 20, 20)
                 .createNarration(message -> tr(key))
                 .tooltip(net.minecraft.client.gui.components.Tooltip.create(tr(key)))
                 .build();
@@ -193,7 +196,15 @@ public final class FolioSeekClient implements ClientModInitializer {
             if (!sameBook()) return;
             Component status = input.getValue().isBlank() ? tr("hint") : selected < 0 ? tr("empty")
                 : Component.translatable("folioseek.result", selected + 1, matches.size(), matches.get(selected) + 1);
-            graphics.centeredText(reader.getFont(), status, reader.width / 2, rowY + 22, 0xFFFFFFFF);
+            var lines = reader.getFont().split(status, layout.statusWidth() - 6);
+            int count = Math.min(2, lines.size());
+            if (count == 0) return;
+            graphics.fill(layout.statusX(), layout.statusY(), layout.statusX() + layout.statusWidth(),
+                layout.statusY() + count * 9 + 2, 0xD91B2028);
+            for (int line = 0; line < count; line++) {
+                graphics.text(reader.getFont(), lines.get(line), layout.statusX() + 3,
+                    layout.statusY() + 1 + line * 9, 0xFFFFFFFF);
+            }
         }
     }
 
