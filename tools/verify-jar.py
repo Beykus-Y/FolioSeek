@@ -5,7 +5,7 @@ import sys
 import zipfile
 
 versions = [line.split("=", 1)[1].strip()
-            for line in Path("gradle.properties").read_text(encoding="utf-8").splitlines()
+            for line in (Path(__file__).resolve().parents[1] / "gradle.properties").read_text(encoding="utf-8").splitlines()
             if line.startswith("mod_version=")]
 if len(versions) != 1 or not versions[0]:
     raise SystemExit("expected one mod_version in gradle.properties")
