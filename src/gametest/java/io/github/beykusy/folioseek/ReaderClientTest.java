@@ -7,11 +7,13 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.BookViewScreen;
 import net.minecraft.client.gui.screens.inventory.LecternScreen;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.client.input.InputQuirks;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.server.network.Filterable;
@@ -46,6 +48,14 @@ public final class ReaderClientTest implements FabricClientGameTest {
         checkPage(test, 2);
         modifiedKey(test, InputConstants.KEY_RETURN, '\r', 0x0001); // SDL KMOD_LSHIFT
         checkPage(test, 1);
+        test.getInput().pressKey(InputConstants.KEY_TAB);
+        test.getInput().pressKey(InputConstants.KEY_TAB);
+        test.runOnClient(client -> require(client.gui.screen().getFocused() instanceof AbstractWidget button
+            && button.getMessage().getString().equals(">"), "Tab must reach the next matching page button"));
+        test.getInput().pressKey(InputConstants.KEY_SPACE);
+        checkPage(test, 2);
+        find(test);
+        test.runOnClient(client -> verifyGeometry(client.gui.screen()));
         test.takeScreenshot("folioseek-signed-reader");
         test.runOnClient(client -> ((BookViewScreen) client.gui.screen()).setBookAccess(
             new BookViewScreen.BookAccess(List.of(Component.literal("Different book")))));
@@ -59,16 +69,29 @@ public final class ReaderClientTest implements FabricClientGameTest {
         test.getInput().resizeWindow(480, 360);
         test.waitTick();
         find(test);
-        test.runOnClient(client -> {
-            Screen reader = client.gui.screen();
-            var active = query(reader);
-            require(active.getX() >= 0 && active.getY() >= 0
-                && active.getX() + active.getWidth() + 66 <= reader.width
-                && active.getY() + active.getHeight() + 9 <= reader.height,
-                "Find controls and result line must fit a small window");
-        });
+        test.runOnClient(client -> verifyGeometry(client.gui.screen()));
         test.takeScreenshot("folioseek-narrow-reader");
         test.getInput().pressKey(InputConstants.KEY_ESCAPE);
+    }
+
+    private static void verifyGeometry(Screen reader) {
+        var visible = Screens.getWidgets(reader).stream().filter(AbstractWidget::isVisible).toList();
+        var done = visible.stream().filter(widget -> widget.getMessage().equals(CommonComponents.GUI_DONE))
+            .findFirst().orElseThrow(() -> new AssertionError("Vanilla Done must remain visible"));
+        var find = visible.stream().filter(widget -> widget instanceof EditBox
+            || List.of("<", ">", "X").contains(widget.getMessage().getString())).toList();
+        require(find.size() == 4, "Expected Find text field and three visible buttons");
+        for (AbstractWidget control : find) {
+            require(control.getX() >= 0 && control.getY() >= 0
+                && control.getX() + control.getWidth() <= reader.width
+                && control.getY() + control.getHeight() <= reader.height,
+                "Find controls must fit both default and narrow windows");
+            require(control.getX() + control.getWidth() <= done.getX()
+                || control.getY() + control.getHeight() <= done.getY()
+                || done.getX() + done.getWidth() <= control.getX()
+                || done.getY() + done.getHeight() <= control.getY(),
+                "Find must not cover the vanilla Done control");
+        }
     }
 
     private static void lecternReader(ClientGameTestContext test) {
