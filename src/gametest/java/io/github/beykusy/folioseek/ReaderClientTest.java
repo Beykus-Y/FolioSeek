@@ -12,6 +12,8 @@ import net.minecraft.client.gui.screens.inventory.BookViewScreen;
 import net.minecraft.client.gui.screens.inventory.LecternScreen;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.client.input.InputQuirks;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.server.network.Filterable;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.inventory.LecternMenu;
@@ -42,9 +44,7 @@ public final class ReaderClientTest implements FabricClientGameTest {
         checkPage(test, 1);
         test.getInput().pressKey(InputConstants.KEY_RETURN);
         checkPage(test, 2);
-        test.getInput().holdShift();
-        test.getInput().pressKey(InputConstants.KEY_RETURN);
-        test.getInput().releaseShift();
+        modifiedKey(test, InputConstants.KEY_RETURN, '\r', 0x0001); // SDL KMOD_LSHIFT
         checkPage(test, 1);
         test.takeScreenshot("folioseek-signed-reader");
         test.runOnClient(client -> ((BookViewScreen) client.gui.screen()).setBookAccess(
@@ -56,6 +56,19 @@ public final class ReaderClientTest implements FabricClientGameTest {
         test.getInput().pressKey(InputConstants.KEY_ESCAPE);
         test.runOnClient(client -> require(client.gui.screen() instanceof BookViewScreen
             && !query(client.gui.screen()).isVisible(), "First Escape closes find, not the book"));
+        test.getInput().resizeWindow(480, 360);
+        test.waitTick();
+        find(test);
+        test.runOnClient(client -> {
+            Screen reader = client.gui.screen();
+            var active = query(reader);
+            require(active.getX() >= 0 && active.getY() >= 0
+                && active.getX() + active.getWidth() + 66 <= reader.width
+                && active.getY() + active.getHeight() + 9 <= reader.height,
+                "Find controls and result line must fit a small window");
+        });
+        test.takeScreenshot("folioseek-narrow-reader");
+        test.getInput().pressKey(InputConstants.KEY_ESCAPE);
     }
 
     private static void lecternReader(ClientGameTestContext test) {
@@ -78,10 +91,16 @@ public final class ReaderClientTest implements FabricClientGameTest {
     }
 
     private static void find(ClientGameTestContext test) {
-        test.getInput().holdControl();
-        test.getInput().pressKey(InputConstants.KEY_F);
-        test.getInput().releaseControl();
+        modifiedKey(test, InputConstants.KEY_F, 'f', InputQuirks.EDIT_SHORTCUT_KEY_MODIFIER);
         test.waitFor(client -> query(client.gui.screen()).isVisible());
+    }
+
+    // 26.4's Fabric TestInput constructs press events with a zero modifier mask,
+    // even while its key-state simulation holds modifiers. Use the actual Minecraft
+    // input handler with an explicit chord, not a call into the FolioSeek listener.
+    private static void modifiedKey(ClientGameTestContext test, int scancode, int keycode, int modifiers) {
+        test.runOnClient(client -> client.keyboardHandler.keyPress(client.getWindow().handle(), 1,
+            new KeyEvent(scancode, keycode, modifiers, false)));
     }
 
     private static EditBox query(Screen screen) {
