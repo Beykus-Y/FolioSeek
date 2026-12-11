@@ -1,0 +1,9 @@
+{
+  "folioseek.find": "Найти в книге",
+  "folioseek.previous": "Предыдущая страница с совпадением",
+  "folioseek.next": "Следующая страница с совпадением",
+  "folioseek.close": "Закрыть поиск",
+  "folioseek.hint": "Enter: далее · Shift+Enter: назад",
+  "folioseek.empty": "Нет страниц с совпадениями",
+  "folioseek.result": "%s/%s страниц с совпадениями · стр. %s"
+}

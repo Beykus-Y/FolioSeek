@@ -1,0 +1,9 @@
+{
+  "folioseek.find": "Find in book",
+  "folioseek.previous": "Previous matching page",
+  "folioseek.next": "Next matching page",
+  "folioseek.close": "Close find",
+  "folioseek.hint": "Enter: next · Shift+Enter: previous",
+  "folioseek.empty": "No matching pages",
+  "folioseek.result": "%s/%s matching pages · page %s"
+}

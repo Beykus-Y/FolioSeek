@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "folioseek-client-tests",
+  "version": "0.1.0",
+  "name": "FolioSeek client acceptance",
+  "environment": "client",
+  "entrypoints": {
+    "fabric-client-gametest": ["io.github.beykusy.folioseek.ReaderClientTest"]
+  },
+  "depends": {"folioseek": "*"}
+}
