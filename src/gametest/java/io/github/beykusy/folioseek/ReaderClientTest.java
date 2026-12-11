@@ -1,0 +1,119 @@
+package io.github.beykusy.folioseek;
+
+import java.util.List;
+import com.mojang.blaze3d.platform.InputConstants;
+import io.github.beykusy.folioseek.mixin.BookViewAccessor;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.screen.v1.Screens;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.BookViewScreen;
+import net.minecraft.client.gui.screens.inventory.LecternScreen;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.client.input.InputQuirks;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.server.network.Filterable;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.inventory.LecternMenu;
+import net.minecraft.world.inventory.SimpleContainerData;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.WrittenBookContent;
+
+@SuppressWarnings("UnstableApiUsage")
+public final class ReaderClientTest implements FabricClientGameTest {
+    @Override public void runTest(ClientGameTestContext test) {
+        try (var world = test.worldBuilder().create()) {
+            world.getConnection().waitForChunksRender();
+            signedReader(test);
+            lecternReader(test);
+            test.runOnClient(client -> client.gui.setScreen(null));
+        }
+        System.out.println("FOLIOSEEK_CLIENT_ACCEPTANCE_PASSED");
+    }
+
+    private static void signedReader(ClientGameTestContext test) {
+        test.setScreen(() -> new BookViewScreen(new BookViewScreen.BookAccess(List.of(
+            Component.literal("Preface"), Component.literal("Снег and cafe\u0301"), Component.literal("снег")))));
+        find(test);
+        test.runOnClient(client -> require(client.gui.screen().getFocused() == query(client.gui.screen()),
+            "Search must focus its text input immediately"));
+        test.getInput().typeChars("СНЕГ");
+        checkPage(test, 1);
+        test.getInput().pressKey(InputConstants.KEY_RETURN);
+        checkPage(test, 2);
+        modifiedKey(test, InputConstants.KEY_RETURN, '\r', 0x0001); // SDL KMOD_LSHIFT
+        checkPage(test, 1);
+        test.takeScreenshot("folioseek-signed-reader");
+        test.runOnClient(client -> ((BookViewScreen) client.gui.screen()).setBookAccess(
+            new BookViewScreen.BookAccess(List.of(Component.literal("Different book")))));
+        test.waitFor(client -> !query(client.gui.screen()).isVisible());
+        find(test);
+        test.runOnClient(client -> require(query(client.gui.screen()).getValue().isEmpty(),
+            "Replacement must not inherit previous book query"));
+        test.getInput().pressKey(InputConstants.KEY_ESCAPE);
+        test.runOnClient(client -> require(client.gui.screen() instanceof BookViewScreen
+            && !query(client.gui.screen()).isVisible(), "First Escape closes find, not the book"));
+        test.getInput().resizeWindow(480, 360);
+        test.waitTick();
+        find(test);
+        test.runOnClient(client -> {
+            Screen reader = client.gui.screen();
+            var active = query(reader);
+            require(active.getX() >= 0 && active.getY() >= 0
+                && active.getX() + active.getWidth() + 66 <= reader.width
+                && active.getY() + active.getHeight() + 9 <= reader.height,
+                "Find controls and result line must fit a small window");
+        });
+        test.takeScreenshot("folioseek-narrow-reader");
+        test.getInput().pressKey(InputConstants.KEY_ESCAPE);
+    }
+
+    private static void lecternReader(ClientGameTestContext test) {
+        final var data = new SimpleContainerData(1);
+        final var signed = new ItemStack(Items.WRITTEN_BOOK);
+        signed.set(DataComponents.WRITTEN_BOOK_CONTENT, new WrittenBookContent(
+            Filterable.passThrough("FolioSeek fixture"), "Fixture", 0,
+            List.of(Filterable.passThrough(Component.literal("intro")),
+                    Filterable.passThrough(Component.literal("findable"))), true));
+        test.setScreen(() -> new LecternScreen(
+            new LecternMenu(203, new SimpleContainer(signed), data), null, Component.empty()));
+        find(test);
+        test.getInput().typeChars("findable");
+        checkPage(test, 1);
+        test.runOnClient(client -> require(((LecternScreen) client.gui.screen()).getMenu().getPage() == 0,
+            "Preview must not change the authoritative lectern page"));
+        test.getInput().pressKey(InputConstants.KEY_ESCAPE);
+        checkPage(test, 0);
+        test.runOnClient(client -> require(!query(client.gui.screen()).isVisible(), "Escape closes lectern search"));
+    }
+
+    private static void find(ClientGameTestContext test) {
+        modifiedKey(test, InputConstants.KEY_F, 'f', InputQuirks.EDIT_SHORTCUT_KEY_MODIFIER);
+        test.waitFor(client -> query(client.gui.screen()).isVisible());
+    }
+
+    // 26.4's Fabric TestInput constructs press events with a zero modifier mask,
+    // even while its key-state simulation holds modifiers. Use the actual Minecraft
+    // input handler with an explicit chord, not a call into the FolioSeek listener.
+    private static void modifiedKey(ClientGameTestContext test, int scancode, int keycode, int modifiers) {
+        test.runOnClient(client -> client.keyboardHandler.keyPress(client.getWindow().handle(), 1,
+            new KeyEvent(scancode, keycode, modifiers, false)));
+    }
+
+    private static EditBox query(Screen screen) {
+        return Screens.getWidgets(screen).stream().filter(EditBox.class::isInstance)
+            .map(EditBox.class::cast).findFirst().orElseThrow();
+    }
+
+    private static void checkPage(ClientGameTestContext test, int page) {
+        test.runOnClient(client -> require(((BookViewAccessor) client.gui.screen()).folioseek$getCurrentPage() == page,
+            "Expected displayed page index " + page));
+    }
+
+    private static void require(boolean condition, String text) {
+        if (!condition) throw new AssertionError(text);
+    }
+}
