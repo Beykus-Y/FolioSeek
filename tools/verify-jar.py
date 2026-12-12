@@ -20,6 +20,8 @@ with zipfile.ZipFile(artifact) as jar:
                 "assets/folioseek/lang/ru_ru.json",
                 "io/github/beykusy/folioseek/FolioSeekClient.class",
                 "io/github/beykusy/folioseek/BookSearch.class",
+                "io/github/beykusy/folioseek/FindLayout.class",
+                "io/github/beykusy/folioseek/FindNarration.class",
                 "io/github/beykusy/folioseek/mixin/BookViewAccessor.class"}
     if missing := required - names:
         raise SystemExit(f"JAR missing {sorted(missing)}")
