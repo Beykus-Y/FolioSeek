@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+## 0.1.0-alpha.4
+
+- Fix a crash in 0.1.0-alpha.3 when leaving a signed-book reader while Find
+  was open: vanilla could clear the focused widget to `null` before FolioSeek
+  handled screen removal, and checking that null focus against the Find
+  controls threw a NullPointerException. Closing or removing the reader now
+  exits Find without that null check.
+- Исправлен краш в 0.1.0-alpha.3 при выходе из ридера подписанной книги с
+  открытым поиском: ванильный клиент мог очистить сфокусированный виджет до
+  `null` перед обработкой удаления экрана в FolioSeek, а проверка этого
+  null-фокуса по списку элементов поиска бросала NullPointerException. Теперь
+  закрытие или удаление ридера корректно выходит из поиска без такой проверки.
+- Verification uses a synthetic packaged-client user scenario with a fixture
+  signed book: it opens Find, changes the query, checks Narrator dispatch,
+  and removes the reader screen. The test-only probe observes dispatch to
+  Minecraft's Narrator queue only; it does not verify or claim actual OS
+  speech output.
+- Проверка использует синтетический пользовательский сценарий в упакованном
+  клиенте с фикстурой подписанной книги: поиск открывается, запрос меняется,
+  проверяется передача в диктор и экран ридера удаляется. Тестовый зонд
+  наблюдает только передачу в очередь диктора Minecraft; фактическая речь
+  синтезатора ОС этим не проверяется и не заявляется.
+
 ## 0.1.0-alpha.3
 
 - Announce the settled Find result (or no match) through Minecraft's system
