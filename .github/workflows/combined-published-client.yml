@@ -44,7 +44,7 @@ jobs:
           get "$api_url" "$api"
           get "$api_url.sha256" upstream-api.sha256
           api_hash="$(tr -d '\r\n' < upstream-api.sha256)"
-          [[ "$api_hash" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$api_hash" == '53b9c4db99453483854381d6147f1ae4865aed50c348a38c3108765e04cdf926' ]]
           printf '%s  %s\n' "$api_hash" "$api" >> expected.sha256
           sha256sum --strict -c expected.sha256
           cat expected.sha256

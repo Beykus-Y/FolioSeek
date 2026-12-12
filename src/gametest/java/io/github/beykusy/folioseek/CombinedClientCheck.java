@@ -17,6 +17,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 
 /** Test-only fixture, borrowing the proven input and chat seam from MapWallProof's MIT-licensed client smoke. */
 @SuppressWarnings("UnstableApiUsage")
@@ -47,6 +48,15 @@ final class CombinedClientCheck {
                 level.addFreshEntity(new ItemFrame(level, frame, Direction.EAST));
             }
         });
+        var frameBounds = new AABB(first.getX(), second.getY(), second.getZ(),
+            first.getX() + 1.0, first.getY() + 1.0, first.getZ() + 1.0);
+        world.getConnection().waitForChunksRender();
+        test.waitFor(client -> {
+            var frames = client.level.getEntitiesOfClass(ItemFrame.class, frameBounds);
+            return frames.size() == 2 && frames.stream().allMatch(frame -> frame.getDirection() == Direction.EAST)
+                && frames.stream().anyMatch(frame -> frame.blockPosition().equals(first))
+                && frames.stream().anyMatch(frame -> frame.blockPosition().equals(second));
+        }, 400);
         world.getServer().runCommand("setblock " + coordinates(station) + " hopperwright:automatic_stonecutter");
         test.waitFor(client -> "hopperwright:automatic_stonecutter".equals(BuiltInRegistries.BLOCK
             .getKey(client.level.getBlockState(station).getBlock()).toString()), 400);
