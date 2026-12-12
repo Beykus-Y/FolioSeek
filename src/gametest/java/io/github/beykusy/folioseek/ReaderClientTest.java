@@ -1,5 +1,6 @@
 package io.github.beykusy.folioseek;
 
+import java.util.ArrayList;
 import java.util.List;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.beykusy.folioseek.mixin.BookViewAccessor;
@@ -13,6 +14,7 @@ import net.minecraft.client.gui.screens.inventory.BookViewScreen;
 import net.minecraft.client.gui.screens.inventory.LecternScreen;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.client.input.InputQuirks;
 import net.minecraft.client.input.KeyEvent;
@@ -26,11 +28,23 @@ import net.minecraft.world.item.component.WrittenBookContent;
 
 @SuppressWarnings("UnstableApiUsage")
 public final class ReaderClientTest implements FabricClientGameTest {
+    // Access only on the Minecraft client thread, including from the probe.
+    private static final List<Component> findDispatches = new ArrayList<>();
+    private static boolean observeFind;
+
+    public static void observeFindDispatch(Component message) {
+        if (observeFind && message.getContents() instanceof TranslatableContents contents
+            && List.of("folioseek.result", "folioseek.empty").contains(contents.getKey())) {
+            findDispatches.add(message.copy());
+        }
+    }
+
     @Override public void runTest(ClientGameTestContext test) {
         try (var world = test.worldBuilder().create()) {
             world.getConnection().waitForChunksRender();
             signedReader(test);
             lecternReader(test);
+            narratorDispatch(test);
             test.runOnClient(client -> client.gui.setScreen(null));
         }
         System.out.println("FOLIOSEEK_CLIENT_ACCEPTANCE_PASSED");
@@ -91,6 +105,63 @@ public final class ReaderClientTest implements FabricClientGameTest {
         test.getInput().pressKey(InputConstants.KEY_ESCAPE);
         test.runOnClient(client -> require(client.gui.screen() instanceof BookViewScreen
             && !query(client.gui.screen()).isVisible(), "Escape closes find at the smallest viewport"));
+    }
+
+    private static void narratorDispatch(ClientGameTestContext test) {
+        test.setScreen(() -> new BookViewScreen(new BookViewScreen.BookAccess(List.of(
+            Component.literal("Preface"), Component.literal("needle"), Component.literal("needle again")))));
+        find(test);
+        Component pageTwo = Component.translatable("folioseek.result", 1, 2, 2);
+        Component pageThree = Component.translatable("folioseek.result", 2, 2, 3);
+
+        test.runOnClient(client -> {
+            findDispatches.clear();
+            observeFind = true;
+            EditBox input = query(client.gui.screen());
+            // Both responders run in one client tick; only the last query may dispatch.
+            input.setValue("no matches");
+            input.setValue("needle");
+        });
+        waitForNarrationTicks(test);
+        expectDispatches(test, List.of(pageTwo));
+        test.getInput().pressKey(InputConstants.KEY_RETURN);
+        waitForNarrationTicks(test);
+        expectDispatches(test, List.of(pageTwo, pageThree));
+
+        test.runOnClient(client -> {
+            EditBox input = query(client.gui.screen());
+            input.setValue("no matches");
+            client.keyboardHandler.keyPress(client.getWindow().handle(), 1,
+                new KeyEvent(InputConstants.KEY_ESCAPE, 27, 0, false));
+            require(!input.isVisible(), "Escape should close Find while a new narration is pending");
+        });
+        waitForNarrationTicks(test);
+        expectDispatches(test, List.of(pageTwo, pageThree));
+        find(test);
+        test.runOnClient(client -> query(client.gui.screen()).setValue("needle"));
+        waitForNarrationTicks(test);
+        expectDispatches(test, List.of(pageTwo, pageThree, pageThree));
+
+        test.runOnClient(client -> {
+            query(client.gui.screen()).setValue("no matches");
+            client.gui.setScreen(null);
+        });
+        waitForNarrationTicks(test);
+        expectDispatches(test, List.of(pageTwo, pageThree, pageThree));
+        test.runOnClient(client -> {
+            observeFind = false;
+            findDispatches.clear();
+        });
+        System.out.println("FOLIOSEEK_NARRATOR_DISPATCH_PASSED (not native speech)");
+    }
+
+    private static void waitForNarrationTicks(ClientGameTestContext test) {
+        for (int i = 0; i < 20; i++) test.waitTick();
+    }
+
+    private static void expectDispatches(ClientGameTestContext test, List<Component> expected) {
+        test.runOnClient(client -> require(findDispatches.equals(expected),
+            "Expected Find narrator dispatches " + expected + ", got " + findDispatches));
     }
 
     private static void verifyGeometry(Screen reader) {
