@@ -32,10 +32,16 @@ With the Minecraft system Narrator enabled, Find announces the settled search
 result (or no match) after a short pause. При включённом системном дикторе
 Minecraft результат поиска озвучивается после короткой паузы.
 
-**Known limitations / Известные ограничения:** at very small effective window sizes,
-Find can overlap page text or clip; enlarge the window or lower GUI scale.
-При очень маленьком размере интерфейса панель может перекрыть текст или обрезаться;
-увеличьте окно или уменьшите масштаб интерфейса.
+**Known limitations / Известные ограничения:** at the smallest Auto GUI size
+(320×240 effective) and the other tested sizes, Find stays clear of the book and
+Done. Below that size — manual GUI scales on small windows — the panel can still
+overlap page text or clip (the vanilla book itself may no longer fit); enlarge
+the window or lower GUI scale.
+При наименьшем автоматическом размере интерфейса (320×240) и других проверенных
+размерах панель поиска не перекрывает книгу и кнопку «Готово». Ниже этого размера
+при ручном масштабе на маленьком окне панель всё ещё может перекрыть текст или
+обрезаться (сама ванильная книга может не помещаться); увеличьте окно или
+уменьшите масштаб интерфейса.
 
 ## Build and verification
 

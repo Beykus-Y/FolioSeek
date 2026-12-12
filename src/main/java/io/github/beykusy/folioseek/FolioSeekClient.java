@@ -211,7 +211,7 @@ public final class FolioSeekClient implements ClientModInitializer {
             if (!sameBook()) return;
             Component status = input.getValue().isBlank() ? tr("hint") : resultStatus();
             var lines = reader.getFont().split(status, layout.statusWidth() - 6);
-            int count = Math.min(2, lines.size());
+            int count = Math.min(layout.statusLines(), lines.size());
             if (count == 0) return;
             graphics.fill(layout.statusX(), layout.statusY(), layout.statusX() + layout.statusWidth(),
                 layout.statusY() + count * 9 + 2, 0xD91B2028);
