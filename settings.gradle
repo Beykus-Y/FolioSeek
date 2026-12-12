@@ -1,6 +1,10 @@
 pluginManagement {
     repositories {
         maven { url = 'https://maven.fabricmc.net/' }
+        // Resolve Central classpath dependencies before the portal's Central redirect in hosted CI.
+        if (System.getenv('GITHUB_ACTIONS') == 'true') {
+            maven { url = 'https://maven-central-eu.storage-download.googleapis.com/maven2/' }
+        }
         gradlePluginPortal()
     }
 }
