@@ -46,6 +46,9 @@ public final class ReaderClientTest implements FabricClientGameTest {
             lecternReader(test);
             narratorDispatch(test);
             test.runOnClient(client -> client.gui.setScreen(null));
+            if (Boolean.getBoolean("folioseek.combinedAcceptance")) {
+                CombinedClientCheck.run(test, world);
+            }
         }
         System.out.println("FOLIOSEEK_CLIENT_ACCEPTANCE_PASSED");
     }
