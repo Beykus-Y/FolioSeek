@@ -72,6 +72,25 @@ public final class ReaderClientTest implements FabricClientGameTest {
         test.runOnClient(client -> verifyGeometry(client.gui.screen()));
         test.takeScreenshot("folioseek-narrow-reader");
         test.getInput().pressKey(InputConstants.KEY_ESCAPE);
+        // 640×480 physical at Auto 2× is the smallest Auto GUI viewport,
+        // 320×240 effective. There is no room for a row plus status below Done;
+        // Find must use the compact rail right of the book instead of floating
+        // over the lower page (the old y=153 layout at this size).
+        test.getInput().resizeWindow(640, 480);
+        test.waitTick();
+        test.runOnClient(client -> require(client.gui.screen().width == 320
+                && client.gui.screen().height == 240,
+            "640x480 at Auto GUI scale must give a 320x240 effective viewport, got "
+                + client.gui.screen().width + "x" + client.gui.screen().height));
+        find(test);
+        test.runOnClient(client -> verifyGeometry(client.gui.screen()));
+        test.getInput().typeChars("different");
+        checkPage(test, 0);
+        test.runOnClient(client -> verifyGeometry(client.gui.screen()));
+        test.takeScreenshot("folioseek-small-reader");
+        test.getInput().pressKey(InputConstants.KEY_ESCAPE);
+        test.runOnClient(client -> require(client.gui.screen() instanceof BookViewScreen
+            && !query(client.gui.screen()).isVisible(), "Escape closes find at the smallest viewport"));
     }
 
     private static void verifyGeometry(Screen reader) {
@@ -81,6 +100,10 @@ public final class ReaderClientTest implements FabricClientGameTest {
         var find = visible.stream().filter(widget -> widget instanceof EditBox
             || List.of("<", ">", "X").contains(widget.getMessage().getString())).toList();
         require(find.size() == 4, "Expected Find text field and three visible buttons");
+        // Vanilla single-page book measured from packaged-client captures at 1×
+        // and 2×: centre-74 .. centre+69 horizontally, ending at y=181.
+        int bookLeft = reader.width / 2 - 74;
+        int bookRight = reader.width / 2 + 69;
         for (AbstractWidget control : find) {
             require(control.getX() >= 0 && control.getY() >= 0
                 && control.getX() + control.getWidth() <= reader.width
@@ -91,6 +114,22 @@ public final class ReaderClientTest implements FabricClientGameTest {
                 || done.getX() + done.getWidth() <= control.getX()
                 || done.getY() + done.getHeight() <= control.getY(),
                 "Find must not cover the vanilla Done control");
+            require(control.getX() + control.getWidth() <= bookLeft
+                || control.getY() >= 181
+                || bookRight <= control.getX()
+                || control.getY() + control.getHeight() <= 0,
+                "Find must not cover the book at any tested window size");
+        }
+        for (int i = 0; i < find.size(); i++) {
+            for (int j = i + 1; j < find.size(); j++) {
+                AbstractWidget a = find.get(i);
+                AbstractWidget b = find.get(j);
+                require(a.getX() + a.getWidth() <= b.getX()
+                    || a.getY() + a.getHeight() <= b.getY()
+                    || b.getX() + b.getWidth() <= a.getX()
+                    || b.getY() + b.getHeight() <= a.getY(),
+                    "Find controls must not overlap each other");
+            }
         }
     }
 
