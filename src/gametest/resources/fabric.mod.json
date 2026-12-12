@@ -7,5 +7,6 @@
   "entrypoints": {
     "fabric-client-gametest": ["io.github.beykusy.folioseek.ReaderClientTest"]
   },
+  "mixins": ["folioseek-client-tests.mixins.json"],
   "depends": {"folioseek": "*"}
 }

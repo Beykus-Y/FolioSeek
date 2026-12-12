@@ -118,7 +118,8 @@ public final class FolioSeekClient implements ClientModInitializer {
                 case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> move(key.hasShiftDown() ? -1 : 1);
                 case InputConstants.KEY_TAB -> cycleFocus(key.hasShiftDown() ? -1 : 1);
                 default -> {
-                    if (widgets.contains(reader.getFocused())) reader.getFocused().keyPressed(key);
+                    var focused = reader.getFocused();
+                    if (focused != null && widgets.contains(focused)) focused.keyPressed(key);
                 }
             }
             return false; // Do not invoke vanilla page keys or active book links during preview.
@@ -171,7 +172,9 @@ public final class FolioSeekClient implements ClientModInitializer {
             selected = -1;
             narration.clear();
             input.setValue("");
-            if (widgets.contains(reader.getFocused())) reader.clearFocus();
+            // Vanilla may clear the focus before Fabric fires ScreenEvents.remove.
+            var focused = reader.getFocused();
+            if (focused != null && widgets.contains(focused)) reader.clearFocus();
             for (AbstractWidget widget : widgets) widget.setVisible(false);
             restoreLecternPage(reader);
         }
