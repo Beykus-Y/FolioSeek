@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -29,7 +30,7 @@ public final class FolioSeekClient implements ClientModInitializer {
                 // Fabric recreates per-screen events and widgets on resize. A local lectern
                 // preview must not become the page from which vanilla controls next operate.
                 restoreLecternPage(reader);
-                new SearchBar(reader, width, height).install();
+                new SearchBar(client, reader, width, height).install();
             }
         });
     }
@@ -39,6 +40,7 @@ public final class FolioSeekClient implements ClientModInitializer {
     }
 
     private static final class SearchBar {
+        private final Minecraft client;
         private final BookViewScreen reader;
         private final BookViewAccessor book;
         private final EditBox input;
@@ -47,12 +49,14 @@ public final class FolioSeekClient implements ClientModInitializer {
         private final Button close;
         private final List<AbstractWidget> widgets;
         private final FindLayout layout;
+        private final FindNarration<Component> narration = new FindNarration<>();
         private BookViewScreen.BookAccess activeBook;
         private List<Integer> matches = List.of();
         private int selected = -1;
         private boolean open;
 
-        private SearchBar(BookViewScreen reader, int width, int height) {
+        private SearchBar(Minecraft client, BookViewScreen reader, int width, int height) {
+            this.client = client;
             this.reader = reader;
             this.book = (BookViewAccessor) reader;
             List<AbstractWidget> vanilla = Screens.getWidgets(reader);
@@ -88,7 +92,9 @@ public final class FolioSeekClient implements ClientModInitializer {
             ScreenKeyboardEvents.allowKeyPress(reader).register((screen, key) -> key(key));
             ScreenMouseEvents.allowMouseClick(reader).register((screen, mouse) -> mouse(mouse));
             ScreenEvents.afterTick(reader).register(screen -> {
-                if (open && (!supported() || activeBook != book.folioseek$getBookAccess())) hide();
+                if (!open) return;
+                if (!sameBook()) hide();
+                else narration.tick(client.getNarrator()::saySystemQueued);
             });
             ScreenEvents.afterExtract(reader).register((screen, graphics) -> drawStatus(graphics));
             ScreenEvents.remove(reader).register(screen -> hide());
@@ -163,6 +169,7 @@ public final class FolioSeekClient implements ClientModInitializer {
             activeBook = null;
             matches = List.of();
             selected = -1;
+            narration.clear();
             input.setValue("");
             if (widgets.contains(reader.getFocused())) reader.clearFocus();
             for (AbstractWidget widget : widgets) widget.setVisible(false);
@@ -176,12 +183,15 @@ public final class FolioSeekClient implements ClientModInitializer {
             selected = BookSearch.fromPage(matches, book.folioseek$getCurrentPage());
             previous.active = next.active = matches.size() > 1;
             jump();
+            if (query.isBlank()) narration.clear();
+            else narration.update(resultStatus());
         }
 
         private void move(int delta) {
             if (!sameBook()) return;
             selected = BookSearch.step(matches, selected, delta);
             jump();
+            if (!input.getValue().isBlank()) narration.update(resultStatus());
         }
 
         private void jump() {
@@ -192,10 +202,14 @@ public final class FolioSeekClient implements ClientModInitializer {
             }
         }
 
+        private Component resultStatus() {
+            return selected < 0 ? tr("empty")
+                : Component.translatable("folioseek.result", selected + 1, matches.size(), matches.get(selected) + 1);
+        }
+
         private void drawStatus(GuiGraphicsExtractor graphics) {
             if (!sameBook()) return;
-            Component status = input.getValue().isBlank() ? tr("hint") : selected < 0 ? tr("empty")
-                : Component.translatable("folioseek.result", selected + 1, matches.size(), matches.get(selected) + 1);
+            Component status = input.getValue().isBlank() ? tr("hint") : resultStatus();
             var lines = reader.getFont().split(status, layout.statusWidth() - 6);
             int count = Math.min(2, lines.size());
             if (count == 0) return;
