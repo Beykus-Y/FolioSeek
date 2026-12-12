@@ -28,6 +28,13 @@ FolioSeek добавляет поиск в подписанных книгах, 
 Нужны Minecraft Java **26.4**, Java 25, Fabric Loader 0.20.1+ и Fabric API для 26.4.
 Устанавливайте мод только на клиент. Поиск ничего не записывает и не отправляет на сервер.
 
+**Known limitations / Известные ограничения:** the narrator does not announce
+changes to the result count or page. At very small effective window sizes,
+Find can overlap page text or clip; enlarge the window or lower GUI scale.
+Диктор не озвучивает изменение числа результатов и номера страницы. При очень
+маленьком размере интерфейса панель может перекрыть текст или обрезаться;
+увеличьте окно или уменьшите масштаб интерфейса.
+
 ## Build and verification
 
 With Java 25 run `./gradlew --no-daemon build`. The client acceptance test uses
