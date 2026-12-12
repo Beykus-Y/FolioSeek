@@ -1,0 +1,72 @@
+name: Combined published 26.4 client acceptance
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/combined-published-client.yml'
+      - 'build.gradle'
+      - 'src/gametest/java/io/github/beykusy/folioseek/**'
+permissions:
+  contents: read
+jobs:
+  combined:
+    if: github.repository == 'Beykus-Y/FolioSeek' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/published-26.4-client-acceptance'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/wrapper-validation@v4
+      - name: Fetch and verify exact published inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/combined-mods"
+          cd "$RUNNER_TEMP/combined-mods"
+          get() {
+            curl -fsSL --proto '=https' --proto-redir '=https' --retry 2 --max-time 60 "$1" -o "$2"
+          }
+          get https://github.com/Beykus-Y/FolioSeek/releases/download/v0.1.0-alpha.4/folioseek-0.1.0-alpha.4.jar folioseek-0.1.0-alpha.4.jar
+          get https://github.com/Beykus-Y/MapWallProof/releases/download/v0.1.0-alpha.1/MapWallProof-0.1.0%2B26.4.jar MapWallProof-0.1.0+26.4.jar
+          get https://github.com/Beykus-Y/Hopperwright/releases/download/v0.1.0-alpha.2/hopperwright-0.1.0-alpha.2.jar hopperwright-0.1.0-alpha.2.jar
+          cat > expected.sha256 <<'EOF'
+          9f1d7bdfb9138a6d69e9221446179759f2b138b4892c5c6631dfdcbff171be35  folioseek-0.1.0-alpha.4.jar
+          effa6192f90c7bc0a3fd527d81f84738fde1781800ec43688d6f882efa8c9cf5  MapWallProof-0.1.0+26.4.jar
+          9adfc8c1b3829f3327a8cc83461503eff60c9b1edf6ff0de1c127b0e1327a5ce  hopperwright-0.1.0-alpha.2.jar
+          EOF
+          api='fabric-api-0.169.3+26.4.jar'
+          api_url="https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.169.3%2B26.4/fabric-api-0.169.3%2B26.4.jar"
+          get "$api_url" "$api"
+          get "$api_url.sha256" upstream-api.sha256
+          api_hash="$(tr -d '\r\n' < upstream-api.sha256)"
+          [[ "$api_hash" == '53b9c4db99453483854381d6147f1ae4865aed50c348a38c3108765e04cdf926' ]]
+          printf '%s  %s\n' "$api_hash" "$api" >> expected.sha256
+          sha256sum --strict -c expected.sha256
+          cat expected.sha256
+      - name: Prepare software graphics for the client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb mesa-vulkan-drivers
+      - name: Run the packaged acceptance against the published JARs
+        run: |
+          set -o pipefail
+          mkdir -p build
+          ./gradlew --no-daemon "-PfolioseekCombinedClientMods=$RUNNER_TEMP/combined-mods" runPackagedClientTest |
+            tee build/combined-client-acceptance.log
+          grep -F 'FOLIOSEEK_CLIENT_ACCEPTANCE_PASSED' build/combined-client-acceptance.log
+          grep -F 'FOLIOSEEK_COMBINED_MAP_AND_HOPPER_PASSED' build/combined-client-acceptance.log
+      - name: Retain digest and sanitized test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: combined-published-client-evidence
+          path: |
+            ${{ runner.temp }}/combined-mods/expected.sha256
+            build/combined-client-acceptance.log
+            build/packaged-client/logs/latest.log
+          if-no-files-found: warn

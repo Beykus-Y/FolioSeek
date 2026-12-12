@@ -10,6 +10,7 @@ import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.client.gui.screens.inventory.BookViewScreen;
 import net.minecraft.client.gui.screens.inventory.LecternScreen;
 import net.minecraft.core.component.DataComponents;
@@ -40,12 +41,20 @@ public final class ReaderClientTest implements FabricClientGameTest {
     }
 
     @Override public void runTest(ClientGameTestContext test) {
-        try (var world = test.worldBuilder().create()) {
+        boolean combined = Boolean.getBoolean("folioseek.combinedAcceptance");
+        var builder = test.worldBuilder();
+        // The proven wall fixture uses creative's longer entity reach for the raycast.
+        try (var world = (combined
+            ? builder.adjustSettings(settings -> settings.setGameMode(WorldCreationUiState.SelectedGameMode.CREATIVE))
+            : builder).create()) {
             world.getConnection().waitForChunksRender();
             signedReader(test);
             lecternReader(test);
             narratorDispatch(test);
             test.runOnClient(client -> client.gui.setScreen(null));
+            if (combined) {
+                CombinedClientCheck.run(test, world);
+            }
         }
         System.out.println("FOLIOSEEK_CLIENT_ACCEPTANCE_PASSED");
     }

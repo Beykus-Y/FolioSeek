@@ -44,12 +44,27 @@ tasks.register('clientTestModJar', Jar) {
     from sourceSets.gametest.output
     destinationDirectory = layout.buildDirectory.dir('test-mod')
 }
+def combinedClientMods = providers.gradleProperty("folioseekCombinedClientMods")
 dependencies {
-    productionRuntimeMods "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
+    if (!combinedClientMods.isPresent()) {
+        productionRuntimeMods "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
+    }
     productionRuntimeMods "net.fabricmc.fabric-api:fabric-client-gametest-api-v1:6.0.25+fae1020b72"
 }
 tasks.register('runPackagedClientTest', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
-    mods.from tasks.jar, tasks.clientTestModJar
+    mods.from tasks.clientTestModJar
+    if (combinedClientMods.isPresent()) {
+        // Explicit opt-in; production runtime uses the byte-verified release binaries, not this source JAR.
+        def pinned = file(combinedClientMods.get())
+        mods.from files(
+            new File(pinned, 'folioseek-0.1.0-alpha.4.jar'),
+            new File(pinned, 'MapWallProof-0.1.0+26.4.jar'),
+            new File(pinned, 'hopperwright-0.1.0-alpha.2.jar'),
+            new File(pinned, 'fabric-api-0.169.3+26.4.jar'))
+        jvmArgs.add('-Dfolioseek.combinedAcceptance=true')
+    } else {
+        mods.from tasks.jar
+    }
     runDir = layout.buildDirectory.dir('packaged-client').get().asFile
     jvmArgs.add('-Dfabric.client.gametest')
     useXVFB = true
