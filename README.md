@@ -32,11 +32,15 @@ With the Minecraft system Narrator enabled, Find announces the settled search
 result (or no match) after a short pause. При включённом системном дикторе
 Minecraft результат поиска озвучивается после короткой паузы.
 
-**Known limitations / Известные ограничения:** at the smallest Auto GUI size
+**Known limitations / Известные ограничения:** Narrator announcements require
+Minecraft's system Narrator and, where needed, OS speech support; FolioSeek has
+no speech synthesizer of its own. At the smallest Auto GUI size
 (320×240 effective) and the other tested sizes, Find stays clear of the book and
 Done. Below that size — manual GUI scales on small windows — the panel can still
 overlap page text or clip (the vanilla book itself may no longer fit); enlarge
 the window or lower GUI scale.
+Для озвучки нужны системный диктор Minecraft и, где это требуется, поддержка
+речи ОС; собственного синтезатора речи у FolioSeek нет.
 При наименьшем автоматическом размере интерфейса (320×240) и других проверенных
 размерах панель поиска не перекрывает книгу и кнопку «Готово». Ниже этого размера
 при ручном масштабе на маленьком окне панель всё ещё может перекрыть текст или
